@@ -159,7 +159,7 @@ function root() { stack = []; home(); }
 function run(d) { botView({ t: 'cb', d: d }); }
 
 // ---------------- 🤖 BOT EKRANI (chatdagi hamma narsa ilova ichida) ----------------
-var CARDS = [], MENU = null, BUSY = false, TTLS = {};
+var CARDS = [], MENU = null, MENU_ON = false, BUSY = false, TTLS = {};
 function allowHtml(h) {
   var x = String(h || '');
   x = x.replace(/<(?!\/?(b|strong|i|em|u|ins|s|strike|del|code|pre|a|tg-spoiler|blockquote|br)\b)[^>]*>/gi, '');
@@ -209,12 +209,12 @@ function startTtl(c) {
   }, 1000);
 }
 function drawBot(scrollEnd) {
-  var menu = MENU ? '<div class="rkb" id="rkb">' + MENU.map(function (row, ri) { return '<div class="r">' + row.map(function (b, bi) { return '<button data-mr="' + ri + '" data-mb="' + bi + '">' + esc(b.text) + '</button>'; }).join('') + '</div>'; }).join('') + '</div>' : '';
+  var menu = MENU ? '<div class="rkb' + (MENU_ON ? ' on' : '') + '" id="rkb">' + MENU.map(function (row, ri) { return '<div class="r">' + row.map(function (b, bi) { return '<button data-mr="' + ri + '" data-mb="' + bi + '">' + esc(b.text) + '</button>'; }).join('') + '</div>'; }).join('') + '</div>' : '';
   render('<div class="bv">' + header(D ? D.brand : 'HM-Connect', T('all_s')) + '<div class="cards" id="cards">' + CARDS.map(cardHtml).join('') + (BUSY ? '<div class="busy">' + T('wait') + '</div>' : '') + '</div>' +
     '<div class="bar">' + menu + '<div class="in"><button class="ib" id="bm">☰</button><button class="ib" id="ba">📎</button><input type="text" id="bi" placeholder="' + esc(T('ph_in')) + '"><button class="ib p" id="bs">➤</button></div>' +
     '<input type="file" id="bf" accept="image/*,video/*,.pdf,.xlsx,.xls,.csv" style="display:none"></div></div>');
   if (scrollEnd) setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30);
-  $('bm').onclick = function () { var r = $('rkb'); if (r) r.classList.toggle('on'); else send({ t: 'text', text: '/menu' }); };
+  $('bm').onclick = function () { var r = $('rkb'); if (r) { MENU_ON = !r.classList.contains('on'); r.classList.toggle('on', MENU_ON); if (MENU_ON) setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30); } else { MENU_ON = true; send({ t: 'text', text: '/menu' }); } };
   $('bs').onclick = function () { var v = $('bi').value.trim(); if (v) send({ t: 'text', text: v }); };
   $('bi').onkeydown = function (e) { if (e.key === 'Enter') $('bs').click(); };
   $('ba').onclick = function () { $('bf').click(); };
@@ -243,7 +243,7 @@ function onCardClick(e) {
 function onMenuClick(e) {
   var t = e.target.closest('button[data-mr]'); if (!t) return;
   var b = MENU[+t.dataset.mr][+t.dataset.mb];
-  $('rkb').classList.remove('on');
+  MENU_ON = false; $('rkb').classList.remove('on');
   if (b.request_location) return getLoc();
   if (b.request_contact) { if (tg && tg.requestContact) tg.requestContact(function () { setTimeout(function () { send({ t: 'text', text: '/menu' }); }, 1500); }); return; }
   if (b.web_app) return openScanner(b.web_app.url);
@@ -274,6 +274,7 @@ function pickLoc(ok) {
 function send(q, echo) {
   if (BUSY) return;
   BUSY = true; hap();
+  if (q.t === 'text' && q.text === '/menu') MENU_ON = true;   // «Barcha bo'limlar» — menyu darhol ochiq
   if (q.t === 'text' && q.text !== '/menu') CARDS.push({ id: 'u' + Date.now(), me: true, html: esc(q.text) });
   else if (echo) CARDS.push({ id: 'u' + Date.now(), me: true, html: esc(echo) });
   drawBot(true);
